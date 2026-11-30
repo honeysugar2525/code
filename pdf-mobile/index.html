@@ -65,6 +65,8 @@ svg{display:block}
 .meta .no{font-family:var(--f-mono);font-weight:500;color:var(--ink);font-variant-numeric:tabular-nums}
 .meta .size{font-family:var(--f-mono);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .badge{position:absolute;left:6px;bottom:6px;font-size:10px;padding:2px 6px;border-radius:6px;background:rgba(14,106,115,.9);color:#fff}
+.badge.lock{background:rgba(22,32,42,.85)}
+.info-text{margin:0;font-size:14px;line-height:1.7;white-space:pre-line}
 
 /* bottom action bar */
 .bar{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--surface);border-top:1px solid var(--line);
@@ -189,6 +191,14 @@ svg{display:block}
   </div>
 </div>
 
+<div class="scrim" id="infoSheet" hidden>
+  <div class="sheet" role="alertdialog" aria-labelledby="infoTitle">
+    <h2 id="infoTitle"></h2>
+    <p class="info-text" id="infoText"></p>
+    <div class="sheet-actions"><button type="button" class="btn btn-primary" id="infoOk">わかった</button></div>
+  </div>
+</div>
+
 <div class="toast" id="toast" role="status" hidden></div>
 <div class="busy" id="busy" hidden><div><span class="spin"></span><span id="busyMsg">処理中…</span></div></div>
 
@@ -226,6 +236,7 @@ const svg = (k, extra='') => `<svg viewBox="0 0 24 24" fill="none" stroke="curre
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let toastT;
 function toast(msg, ms=2600){ const t=$('#toast'); t.textContent=msg; t.hidden=false; clearTimeout(toastT); toastT=setTimeout(()=>t.hidden=true, ms); }
+function showInfo(title, text){ $('#infoTitle').textContent = title; $('#infoText').textContent = text; $('#infoSheet').hidden = false; }
 function busy(msg){ $('#busyMsg').textContent=msg||'処理中…'; $('#busy').hidden=!msg; }
 const tick = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
 
@@ -276,12 +287,15 @@ async function addPdfBytes(bytes, name){
     throw new Error('「' + name + '」をPDFとして読めませんでした');
   }
   const sid = uid('s');
-  S.sources[sid] = { bytes, doc, name, lib:null };
+  let lib = null, locked = false;
+  try { lib = await PDFLib.PDFDocument.load(bytes, { updateMetadata:false }); try { lib.getForm().flatten(); } catch(_){} }
+  catch (e){ if (/encrypt/i.test(String(e && e.message))) locked = true; }
+  S.sources[sid] = { bytes, doc, name, lib, locked };
   const out = [];
   for (let i = 1; i <= doc.numPages; i++){
     const p = await doc.getPage(i);
     const [x0,y0,x1,y1] = p.view;
-    out.push({ id:uid('p'), src:sid, index:i-1, base:p.rotate||0, rot:0, W:x1-x0, H:y1-y0, objs:[], v:++S.vc });
+    out.push({ id:uid('p'), src:sid, index:i-1, base:p.rotate||0, rot:0, W:x1-x0, H:y1-y0, objs:[], v:++S.vc, locked });
   }
   return out;
 }
@@ -306,7 +320,8 @@ async function openPdfFiles(files){
   else { pushHist(); if (!S.docName) S.docName = files[0].name; }
   S.items.push(...got);
   render(); refreshUndo();
-  toast(errs.length ? errs[0] : `${got.length}ページを追加しました`);
+  if (got.some(g => g.locked)) showInfo('編集禁止のPDFです', LOCK_MSG + '\n\n見ることはできますが、このツールでは保存できません。');
+  else toast(errs.length ? errs[0] : `${got.length}ページを追加しました`);
 }
 
 /* photos -> re-encoded (orientation applied by the browser), capped at 2400px */
@@ -411,7 +426,7 @@ async function renderPdfPage(it, canvas, cssW, dpr=1){
   const prev = tasks.get(canvas); if (prev) { try { prev.cancel(); } catch(_){} }
   const off = document.createElement('canvas'); off.width = Math.ceil(vp.width); off.height = Math.ceil(vp.height);
   const octx = off.getContext('2d'); octx.fillStyle = '#fff'; octx.fillRect(0,0,off.width,off.height);
-  const task = page.render({ canvasContext: octx, viewport: vp }); tasks.set(canvas, task);
+  const task = page.render({ canvasContext: octx, viewport: vp, annotationMode: pdfjsLib.AnnotationMode.ENABLE_STORAGE }); tasks.set(canvas, task);
   try { await task.promise; } catch (e){ if (e && e.name === 'RenderingCancelledException') return false; throw e; }
   canvas.width = off.width; canvas.height = off.height; canvas.getContext('2d').drawImage(off, 0, 0);
   return true;
@@ -429,7 +444,11 @@ function thumbFor(it){
     try {
       await Promise.all(it.objs.filter(o => o.t === 'img').map(o => loadImg(o.src)));
       if (await renderPdfPage(it, c, 300, Math.min(2, devicePixelRatio || 1))) drawObjs(c.getContext('2d'), it.objs, c.width, c.height);
-    } catch (e){ console.error(e); }
+    } catch (e){
+      console.error(e); const [dw, dh] = dispWH(it); c.width = 300; c.height = Math.round(300*dh/dw);
+      const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0,0,c.width,c.height); x.fillStyle = '#B3261E'; x.font = `16px ${FONT}`; x.textAlign = 'center';
+      x.fillText('このページを表示できません', 150, c.height/2);
+    }
   });
   return c;
 }
@@ -455,7 +474,8 @@ function render(){
       <div class="meta"><span class="no">${i+1}</span><span class="size">${esc(paperName(it))}</span></div>`;
     const c = thumbFor(it); live.add(it.id + ':' + it.v);
     li.querySelector('.paper').appendChild(c);
-    if (it.objs.length){ const b = document.createElement('span'); b.className = 'badge'; b.textContent = '書き込み ' + it.objs.length; li.querySelector('.paper').appendChild(b); }
+    if (it.locked){ const b = document.createElement('span'); b.className = 'badge lock'; b.textContent = '🔒 編集禁止'; li.querySelector('.paper').appendChild(b); }
+    else if (it.objs.length){ const b = document.createElement('span'); b.className = 'badge'; b.textContent = '書き込み ' + it.objs.length; li.querySelector('.paper').appendChild(b); }
     frag.appendChild(li);
   });
   g.replaceChildren(frag);
@@ -544,7 +564,7 @@ $('#saveBtn').addEventListener('click', () => exportPdf(S.items, '_編集'));
 const hexRgb = h => { const n = parseInt(h.slice(1), 16); return PDFLib.rgb((n>>16&255)/255, (n>>8&255)/255, (n&255)/255); };
 async function libDoc(sid){
   const s = S.sources[sid];
-  if (!s.lib) s.lib = await PDFLib.PDFDocument.load(s.bytes, { ignoreEncryption:true, updateMetadata:false });
+  if (!s.lib){ s.lib = await PDFLib.PDFDocument.load(s.bytes, { updateMetadata:false }); try { s.lib.getForm().flatten(); } catch(_){} }
   return s.lib;
 }
 function mapper(box, r){
@@ -597,8 +617,14 @@ async function buildPdf(items){
   }
   return out.save({ useObjectStreams:true });
 }
+const LOCK_MSG = '発行元が「編集禁止」の設定をしたPDFです。領収書や請求書によくある設定で、内容の書き換えを防ぐためのものです。提出するときは、受け取ったPDFをそのまま出してください。';
 async function exportPdf(items, suffix){
   if (!items.length) return;
+  if (items.some(i => i.locked)){
+    const others = items.filter(i => !i.locked).length;
+    showInfo('このPDFは保存できません', LOCK_MSG + (others ? '\n\n鍵マークのページを削除すると、残りのページは保存できます。' : ''));
+    return;
+  }
   busy('PDFを作っています…'); await tick();
   let bytes;
   try { bytes = await buildPdf(items); }
@@ -684,6 +710,8 @@ function drawOverlay(){
 }
 
 function renderTools(){
+  const it = curItem();
+  if (it && it.locked){ $('#toolRow').innerHTML = ''; $('#opts').innerHTML = '<span class="hint">このページは発行元が編集を禁止しているため、書き込みはできません。</span>'; return; }
   $('#toolRow').innerHTML = TOOLS.map(([k, ic, label]) => `<button class="act${E.tool === k ? ' on' : ''}" data-t="${k}" aria-pressed="${E.tool === k}">${svg(ic)}${label}</button>`).join('');
   renderOpts();
 }
@@ -741,7 +769,7 @@ function hitObj(it, x, y){
   return -1;
 }
 ov.addEventListener('pointerdown', e => {
-  if (P) return; const it = curItem(); if (!it) return;
+  if (P) return; const it = curItem(); if (!it || it.locked) return;
   ov.setPointerCapture(e.pointerId);
   const p = pt(e); const u = p.x / E.cw, v = p.y / E.ch;
   P = { id:e.pointerId, x0:p.x, y0:p.y, moved:false };
@@ -897,6 +925,9 @@ $('#stampIn').addEventListener('change', async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   try { const im = await fileToImage(f, 1600); await placeImage(im.url, im.w/im.h, 0.4); } catch (_){ toast('画像を読み込めませんでした'); }
 });
+
+$('#infoOk').onclick = () => $('#infoSheet').hidden = true;
+$('#infoSheet').addEventListener('click', e => { if (e.target.id === 'infoSheet') $('#infoSheet').hidden = true; });
 
 /* ---------- sample document (clearly marked) ---------- */
 async function makeSample(){
