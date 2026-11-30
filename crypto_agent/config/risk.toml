@@ -1,0 +1,25 @@
+# Hard risk limits. Read only by src/jevtrader/risk.py.
+# Models never read or write this file. Values may be tightened here, but
+# src/jevtrader/config.py refuses any value looser than the code ceilings.
+
+max_drawdown_pct = 15.0
+max_daily_loss_pct = 3.0
+max_position_notional_pct = 50.0
+max_gross_notional_pct = 150.0
+max_order_notional_pct = 25.0
+max_orders_per_minute = 6
+max_price_deviation_bps = 50.0
+max_snapshot_age_ms = 5000
+near_limit_fraction = 0.6
+reduce_fraction = 0.8
+max_consecutive_broker_errors = 3
+allowed_symbols = ["BTCUSDT", "ETHUSDT", "HYPEUSDT", "PUMPUSDT", "SKYUSDT", "ENAUSDT"]
+
+[symbol.PUMPUSDT]
+max_position_notional_pct = 15.0
+
+[symbol.SKYUSDT]
+max_position_notional_pct = 5.0
+
+[symbol.ENAUSDT]
+max_position_notional_pct = 0.0

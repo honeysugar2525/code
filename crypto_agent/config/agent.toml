@@ -1,0 +1,34 @@
+mode = "paper"
+schema_file = "config/schemas/candidates.v1.json"
+state_dir = "state"
+
+[jev]
+endpoint = "https://api.typesafe.ai/v1/systemone"
+model = "jev-1.14.0"
+timeout_s = 2.0
+max_retries = 2
+
+[brain]
+model = "claude-opus-5-5"
+escalation_effort = "high"
+review_effort = "high"
+escalation_cooldown_s = 1800
+max_escalations_per_day = 24
+escalation_timeout_s = 300
+
+[policy]
+min_setup_quality = 2.0
+min_direction_confidence = 0.80
+escalate_below_confidence = 0.60
+toxic_block_p = 0.5
+kelly_fraction = 0.25
+
+[costs]
+taker_fee_bps = 4.5
+slippage_bps = 2.0
+assumed_half_spread_bps = 0.5
+
+[review]
+min_samples_for_promotion = 200
+min_brier_improvement = 0.005
+calibration_prior_strength = 50.0

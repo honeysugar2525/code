@@ -1,0 +1,167 @@
+{
+  "version": 1,
+  "created": "2026-11-30",
+  "horizon_candles": 60,
+  "candle_seconds": 60,
+  "barrier_sigma": 1.0,
+  "questions": {
+    "regime": {
+      "type": "choice",
+      "instructions": "Using only `state.{key}`, classify the current market regime of {symbol}.",
+      "criteria": {
+        "trending": "Price is moving persistently in one direction: `trend` is up, strong_up, down or strong_down, and `vol.label` is not extreme.",
+        "mean_reverting": "Price is going sideways around a level: `trend` is flat and recent moves (`ret`) keep reversing.",
+        "high_vol": "Moves are large compared with normal (`vol.label` is high or extreme) but the market is still orderly: `crisis` is empty and `px.spread` is not wide.",
+        "crisis": "The market is disorderly: `crisis` is not empty, or a crash-like move comes with a wide `px.spread` and thin `book`."
+      }
+    },
+    "direction": {
+      "type": "choice",
+      "instructions": "Using only `state.{key}`: within the next {horizon_min} minutes, which barrier will the {symbol} mid price touch first? The upper barrier is {barrier_sigma} times the hourly volatility (`vol`) above the current `px.mid`; the lower barrier is the same distance below. Thesis for context, not proof: {thesis}",
+      "criteria": {
+        "neutral": "Neither barrier is touched first with any clear edge: signals conflict or are weak.",
+        "long": "The upper barrier is touched first: `trend`, `flow` and `book` point up.",
+        "short": "The lower barrier is touched first: `trend`, `flow` and `book` point down."
+      }
+    },
+    "toxic_flow": {
+      "type": "noul",
+      "instructions": "In `state.{key}`, is the recent order flow toxic: aggressive trading that is strongly one-sided (`flow.label`, `flow.vpin`) and is moving the price, so a resting order on the other side would be run over?",
+      "criteria": {
+        "true": "Aggressive flow is strongly one-sided, price (`ret.5m_bps`) is moving with it, and liquidity on the other side is thin.",
+        "false": "Flow is balanced or is not moving the price; normal two-sided trading."
+      }
+    },
+    "setup_quality": {
+      "type": "score",
+      "instructions": "Rate how well `state.{key}` matches the entry conditions for this {symbol} thesis: {thesis}",
+      "criteria": [
+        "No setup: the entry conditions are absent, or the direction that would be traded is not listed in `ctx.allowed`.",
+        "Weak: some entry conditions are present but other signals contradict them.",
+        "Valid: these entry conditions are present: {entry}",
+        "High quality: the entry conditions are present, `trend` and `flow` agree, `px.spread` is not wide, and `ctx.event_soon` is false."
+      ]
+    },
+    "risk_state": {
+      "type": "choice",
+      "instructions": "Using only `state.{key}`, how risky is it to add exposure to {symbol} right now?",
+      "criteria": {
+        "safe": "Normal conditions: `acct.dd` is none or moderate, `px.spread` is tight or normal, `crisis` is empty and `ctx.event_soon` is false.",
+        "near_limit": "Caution: `acct.dd` is deep, or `ctx.event_soon` is true, or `vol.label` is extreme.",
+        "reduce": "Exposure should be cut: `acct.dd` is critical, or `crisis` is not empty, or the book is disorderly (`px.spread` wide and `book` thin)."
+      }
+    }
+  },
+  "candidates": [
+    {
+      "id": "F1_BTC",
+      "symbol": "BTCUSDT",
+      "state_key": "BTC",
+      "bias": "two_sided",
+      "size_multiplier": 1.0,
+      "thesis": "BTC is in a downtrend below its 50- and 200-day averages, but leverage has been flushed and a Fed hike on 2026-12-09 is almost fully priced. Trend-continuation shorts and post-event rebound longs are both possible.",
+      "entry": "for a short, trend is down and sell flow persists; for a long, a sharp drop is absorbed (flow turns to buy, ret.5m_bps turns positive) after the event.",
+      "direction_rules": [
+        {"directions": ["long", "short"]}
+      ],
+      "invalidation": [
+        {"direction": "short", "type": "daily_close_above", "level": 73880.0},
+        {"direction": "long", "type": "daily_close_below", "level": 55126.7}
+      ],
+      "catalysts": [
+        {"name": "US payrolls", "at": "2026-12-04T13:30:00Z", "status": "confirmed"},
+        {"name": "FOMC decision", "at": "2026-12-09T19:00:00Z", "status": "confirmed"}
+      ]
+    },
+    {
+      "id": "F2_ETHBTC",
+      "symbol": "ETHUSDT",
+      "state_key": "ETH",
+      "bias": "short",
+      "size_multiplier": 0.75,
+      "thesis": "ETH is weaker than BTC: ETH/BTC fell from 0.0301 to 0.0277 in November, fees fell 27% in a month and ETF outflows continue. Short ETH only while BTC is not in crisis.",
+      "entry": "trend is down or strong_down, flow is sell, and the drop is not already stretched (ret.1h_bps is not an outlier against vol).",
+      "direction_rules": [
+        {"directions": ["short"]}
+      ],
+      "invalidation": [
+        {"direction": "short", "type": "ratio_close_above", "numerator": "ETHUSDT", "denominator": "BTCUSDT", "level": 0.0301}
+      ],
+      "catalysts": [
+        {"name": "Glamsterdam Hoodi testnet", "at": "2026-12-15T19:12:00Z", "status": "confirmed"}
+      ]
+    },
+    {
+      "id": "F3_HYPE",
+      "symbol": "HYPEUSDT",
+      "state_key": "HYPE",
+      "bias": "event",
+      "size_multiplier": 0.75,
+      "thesis": "Hyperliquid earns the largest holder revenue in crypto and its fees are rising, but about 9.9M HYPE (4% of circulating supply) unlocks on 2026-12-06. No longs before the unlock; after it, longs only if the price holds above the November low.",
+      "entry": "for a short before the unlock, trend is down and sell flow persists; for a long after the unlock, sell flow is absorbed and trend turns up.",
+      "direction_rules": [
+        {"directions": ["short"], "until": "2026-12-06T00:00:00Z"},
+        {"directions": ["long", "short"], "from": "2026-12-06T00:00:00Z"}
+      ],
+      "invalidation": [
+        {"direction": "long", "type": "daily_close_below", "level": 55.8},
+        {"direction": "short", "type": "daily_close_above", "level": 70.0}
+      ],
+      "catalysts": [
+        {"name": "HYPE core contributor unlock", "at": "2026-12-06T00:00:00Z", "status": "confirmed"},
+        {"name": "FOMC decision", "at": "2026-12-09T19:00:00Z", "status": "confirmed"}
+      ]
+    },
+    {
+      "id": "F4_PUMP",
+      "symbol": "PUMPUSDT",
+      "state_key": "PUMP",
+      "bias": "conditional_long",
+      "size_multiplier": 0.5,
+      "thesis": "pump.fun buys back PUMP with half its revenue, worth about 22% of market cap per year, but revenue fell 41% in a month. Longs only once revenue stops falling.",
+      "entry": "trend is flat or up, buy flow appears, and the spread is normal.",
+      "direction_rules": [
+        {"directions": ["short"]},
+        {"directions": ["long"], "requires_flags": ["pump_fees_stabilized"]}
+      ],
+      "invalidation": [
+        {"direction": "long", "type": "daily_close_below", "level": 0.002182},
+        {"direction": "long", "type": "flag", "name": "pump_fees_fell_30pct", "value": true}
+      ],
+      "catalysts": []
+    },
+    {
+      "id": "F5_SKY",
+      "symbol": "SKYUSDT",
+      "state_key": "SKY",
+      "bias": "short",
+      "size_multiplier": 0.25,
+      "thesis": "Sky's holder payout is funded by an emergency buyback larger than its revenue while USDS supply fell 52% in a month. The yield is not organic. Short only, small, because liquidity is thin and a new buyback can squeeze shorts.",
+      "entry": "trend is down, sell flow persists, and the spread is not wide.",
+      "direction_rules": [
+        {"directions": ["short"]}
+      ],
+      "invalidation": [
+        {"direction": "short", "type": "flag", "name": "usds_dai_supply_stabilized", "value": true},
+        {"direction": "short", "type": "flag", "name": "sky_new_buyback_approved", "value": true}
+      ],
+      "catalysts": []
+    },
+    {
+      "id": "F6_ENA",
+      "symbol": "ENAUSDT",
+      "state_key": "ENA",
+      "bias": "watch",
+      "size_multiplier": 0.0,
+      "thesis": "Ethena's approved fee switch stays off until USDe supply reaches its threshold; USDe is at 4.92B and growing. Scored for calibration only; no trades until USDe passes 6B.",
+      "entry": "trend turns up with buy flow after USDe passes its fee-switch threshold.",
+      "direction_rules": [
+        {"directions": ["long"], "requires_flags": ["usde_above_6b"]}
+      ],
+      "invalidation": [
+        {"direction": "long", "type": "flag", "name": "usde_below_4_5b", "value": true}
+      ],
+      "catalysts": []
+    }
+  ]
+}

@@ -1,0 +1,52 @@
+{
+ "_source": "https://api.typesafe.ai/openapi.json fetched 2026-11-30 (version 0.2.0)",
+ "SystemOneRequest": {
+  "required": [
+   "model",
+   "state",
+   "questions"
+  ]
+ },
+ "noul": {
+  "required": [
+   "type"
+  ]
+ },
+ "choice": {
+  "required": [
+   "type",
+   "criteria"
+  ],
+  "maxProperties": 255
+ },
+ "score": {
+  "required": [
+   "type",
+   "criteria"
+  ],
+  "maxItems": 10
+ },
+ "ChoiceAnswer": {
+  "required": [
+   "type",
+   "choice",
+   "confidence",
+   "probabilities"
+  ]
+ },
+ "ScoreAnswer": {
+  "required": [
+   "type",
+   "score",
+   "confidence",
+   "legend",
+   "probabilities"
+  ]
+ },
+ "NoulAnswer": {
+  "required": [
+   "type",
+   "noul"
+  ]
+ }
+}

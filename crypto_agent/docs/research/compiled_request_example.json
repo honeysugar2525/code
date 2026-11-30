@@ -1,0 +1,302 @@
+{
+ "model": "jev-1.14.0",
+ "state": {
+  "t": "2026-11-30T00:20:00Z",
+  "BTC": {
+   "...": "snapshot from state_engine"
+  },
+  "ETH": {
+   "...": "snapshot from state_engine"
+  },
+  "HYPE": {
+   "...": "snapshot from state_engine"
+  },
+  "PUMP": {
+   "...": "snapshot from state_engine"
+  },
+  "SKY": {
+   "...": "snapshot from state_engine"
+  },
+  "ENA": {
+   "...": "snapshot from state_engine"
+  }
+ },
+ "questions": {
+  "BTC__regime": {
+   "type": "choice",
+   "instructions": "Using only `state.BTC`, classify the current market regime of BTCUSDT.",
+   "criteria": {
+    "trending": "Price is moving persistently in one direction: `trend` is up, strong_up, down or strong_down, and `vol.label` is not extreme.",
+    "mean_reverting": "Price is going sideways around a level: `trend` is flat and recent moves (`ret`) keep reversing.",
+    "high_vol": "Moves are large compared with normal (`vol.label` is high or extreme) but the market is still orderly: `crisis` is empty and `px.spread` is not wide.",
+    "crisis": "The market is disorderly: `crisis` is not empty, or a crash-like move comes with a wide `px.spread` and thin `book`."
+   }
+  },
+  "BTC__direction": {
+   "type": "choice",
+   "instructions": "Using only `state.BTC`: within the next 60 minutes, which barrier will the BTCUSDT mid price touch first? The upper barrier is 1.0 times the hourly volatility (`vol`) above the current `px.mid`; the lower barrier is the same distance below. Thesis for context, not proof: BTC is in a downtrend below its 50- and 200-day averages, but leverage has been flushed and a Fed hike on 2026-12-09 is almost fully priced. Trend-continuation shorts and post-event rebound longs are both possible.",
+   "criteria": {
+    "neutral": "Neither barrier is touched first with any clear edge: signals conflict or are weak.",
+    "long": "The upper barrier is touched first: `trend`, `flow` and `book` point up.",
+    "short": "The lower barrier is touched first: `trend`, `flow` and `book` point down."
+   }
+  },
+  "BTC__toxic_flow": {
+   "type": "noul",
+   "instructions": "In `state.BTC`, is the recent order flow toxic: aggressive trading that is strongly one-sided (`flow.label`, `flow.vpin`) and is moving the price, so a resting order on the other side would be run over?",
+   "criteria": {
+    "true": "Aggressive flow is strongly one-sided, price (`ret.5m_bps`) is moving with it, and liquidity on the other side is thin.",
+    "false": "Flow is balanced or is not moving the price; normal two-sided trading."
+   }
+  },
+  "BTC__setup_quality": {
+   "type": "score",
+   "instructions": "Rate how well `state.BTC` matches the entry conditions for this BTCUSDT thesis: BTC is in a downtrend below its 50- and 200-day averages, but leverage has been flushed and a Fed hike on 2026-12-09 is almost fully priced. Trend-continuation shorts and post-event rebound longs are both possible.",
+   "criteria": [
+    "No setup: the entry conditions are absent, or the direction that would be traded is not listed in `ctx.allowed`.",
+    "Weak: some entry conditions are present but other signals contradict them.",
+    "Valid: these entry conditions are present: for a short, trend is down and sell flow persists; for a long, a sharp drop is absorbed (flow turns to buy, ret.5m_bps turns positive) after the event.",
+    "High quality: the entry conditions are present, `trend` and `flow` agree, `px.spread` is not wide, and `ctx.event_soon` is false."
+   ]
+  },
+  "BTC__risk_state": {
+   "type": "choice",
+   "instructions": "Using only `state.BTC`, how risky is it to add exposure to BTCUSDT right now?",
+   "criteria": {
+    "safe": "Normal conditions: `acct.dd` is none or moderate, `px.spread` is tight or normal, `crisis` is empty and `ctx.event_soon` is false.",
+    "near_limit": "Caution: `acct.dd` is deep, or `ctx.event_soon` is true, or `vol.label` is extreme.",
+    "reduce": "Exposure should be cut: `acct.dd` is critical, or `crisis` is not empty, or the book is disorderly (`px.spread` wide and `book` thin)."
+   }
+  },
+  "ETH__regime": {
+   "type": "choice",
+   "instructions": "Using only `state.ETH`, classify the current market regime of ETHUSDT.",
+   "criteria": {
+    "trending": "Price is moving persistently in one direction: `trend` is up, strong_up, down or strong_down, and `vol.label` is not extreme.",
+    "mean_reverting": "Price is going sideways around a level: `trend` is flat and recent moves (`ret`) keep reversing.",
+    "high_vol": "Moves are large compared with normal (`vol.label` is high or extreme) but the market is still orderly: `crisis` is empty and `px.spread` is not wide.",
+    "crisis": "The market is disorderly: `crisis` is not empty, or a crash-like move comes with a wide `px.spread` and thin `book`."
+   }
+  },
+  "ETH__direction": {
+   "type": "choice",
+   "instructions": "Using only `state.ETH`: within the next 60 minutes, which barrier will the ETHUSDT mid price touch first? The upper barrier is 1.0 times the hourly volatility (`vol`) above the current `px.mid`; the lower barrier is the same distance below. Thesis for context, not proof: ETH is weaker than BTC: ETH/BTC fell from 0.0301 to 0.0277 in November, fees fell 27% in a month and ETF outflows continue. Short ETH only while BTC is not in crisis.",
+   "criteria": {
+    "neutral": "Neither barrier is touched first with any clear edge: signals conflict or are weak.",
+    "long": "The upper barrier is touched first: `trend`, `flow` and `book` point up.",
+    "short": "The lower barrier is touched first: `trend`, `flow` and `book` point down."
+   }
+  },
+  "ETH__toxic_flow": {
+   "type": "noul",
+   "instructions": "In `state.ETH`, is the recent order flow toxic: aggressive trading that is strongly one-sided (`flow.label`, `flow.vpin`) and is moving the price, so a resting order on the other side would be run over?",
+   "criteria": {
+    "true": "Aggressive flow is strongly one-sided, price (`ret.5m_bps`) is moving with it, and liquidity on the other side is thin.",
+    "false": "Flow is balanced or is not moving the price; normal two-sided trading."
+   }
+  },
+  "ETH__setup_quality": {
+   "type": "score",
+   "instructions": "Rate how well `state.ETH` matches the entry conditions for this ETHUSDT thesis: ETH is weaker than BTC: ETH/BTC fell from 0.0301 to 0.0277 in November, fees fell 27% in a month and ETF outflows continue. Short ETH only while BTC is not in crisis.",
+   "criteria": [
+    "No setup: the entry conditions are absent, or the direction that would be traded is not listed in `ctx.allowed`.",
+    "Weak: some entry conditions are present but other signals contradict them.",
+    "Valid: these entry conditions are present: trend is down or strong_down, flow is sell, and the drop is not already stretched (ret.1h_bps is not an outlier against vol).",
+    "High quality: the entry conditions are present, `trend` and `flow` agree, `px.spread` is not wide, and `ctx.event_soon` is false."
+   ]
+  },
+  "ETH__risk_state": {
+   "type": "choice",
+   "instructions": "Using only `state.ETH`, how risky is it to add exposure to ETHUSDT right now?",
+   "criteria": {
+    "safe": "Normal conditions: `acct.dd` is none or moderate, `px.spread` is tight or normal, `crisis` is empty and `ctx.event_soon` is false.",
+    "near_limit": "Caution: `acct.dd` is deep, or `ctx.event_soon` is true, or `vol.label` is extreme.",
+    "reduce": "Exposure should be cut: `acct.dd` is critical, or `crisis` is not empty, or the book is disorderly (`px.spread` wide and `book` thin)."
+   }
+  },
+  "HYPE__regime": {
+   "type": "choice",
+   "instructions": "Using only `state.HYPE`, classify the current market regime of HYPEUSDT.",
+   "criteria": {
+    "trending": "Price is moving persistently in one direction: `trend` is up, strong_up, down or strong_down, and `vol.label` is not extreme.",
+    "mean_reverting": "Price is going sideways around a level: `trend` is flat and recent moves (`ret`) keep reversing.",
+    "high_vol": "Moves are large compared with normal (`vol.label` is high or extreme) but the market is still orderly: `crisis` is empty and `px.spread` is not wide.",
+    "crisis": "The market is disorderly: `crisis` is not empty, or a crash-like move comes with a wide `px.spread` and thin `book`."
+   }
+  },
+  "HYPE__direction": {
+   "type": "choice",
+   "instructions": "Using only `state.HYPE`: within the next 60 minutes, which barrier will the HYPEUSDT mid price touch first? The upper barrier is 1.0 times the hourly volatility (`vol`) above the current `px.mid`; the lower barrier is the same distance below. Thesis for context, not proof: Hyperliquid earns the largest holder revenue in crypto and its fees are rising, but about 9.9M HYPE (4% of circulating supply) unlocks on 2026-12-06. No longs before the unlock; after it, longs only if the price holds above the November low.",
+   "criteria": {
+    "neutral": "Neither barrier is touched first with any clear edge: signals conflict or are weak.",
+    "long": "The upper barrier is touched first: `trend`, `flow` and `book` point up.",
+    "short": "The lower barrier is touched first: `trend`, `flow` and `book` point down."
+   }
+  },
+  "HYPE__toxic_flow": {
+   "type": "noul",
+   "instructions": "In `state.HYPE`, is the recent order flow toxic: aggressive trading that is strongly one-sided (`flow.label`, `flow.vpin`) and is moving the price, so a resting order on the other side would be run over?",
+   "criteria": {
+    "true": "Aggressive flow is strongly one-sided, price (`ret.5m_bps`) is moving with it, and liquidity on the other side is thin.",
+    "false": "Flow is balanced or is not moving the price; normal two-sided trading."
+   }
+  },
+  "HYPE__setup_quality": {
+   "type": "score",
+   "instructions": "Rate how well `state.HYPE` matches the entry conditions for this HYPEUSDT thesis: Hyperliquid earns the largest holder revenue in crypto and its fees are rising, but about 9.9M HYPE (4% of circulating supply) unlocks on 2026-12-06. No longs before the unlock; after it, longs only if the price holds above the November low.",
+   "criteria": [
+    "No setup: the entry conditions are absent, or the direction that would be traded is not listed in `ctx.allowed`.",
+    "Weak: some entry conditions are present but other signals contradict them.",
+    "Valid: these entry conditions are present: for a short before the unlock, trend is down and sell flow persists; for a long after the unlock, sell flow is absorbed and trend turns up.",
+    "High quality: the entry conditions are present, `trend` and `flow` agree, `px.spread` is not wide, and `ctx.event_soon` is false."
+   ]
+  },
+  "HYPE__risk_state": {
+   "type": "choice",
+   "instructions": "Using only `state.HYPE`, how risky is it to add exposure to HYPEUSDT right now?",
+   "criteria": {
+    "safe": "Normal conditions: `acct.dd` is none or moderate, `px.spread` is tight or normal, `crisis` is empty and `ctx.event_soon` is false.",
+    "near_limit": "Caution: `acct.dd` is deep, or `ctx.event_soon` is true, or `vol.label` is extreme.",
+    "reduce": "Exposure should be cut: `acct.dd` is critical, or `crisis` is not empty, or the book is disorderly (`px.spread` wide and `book` thin)."
+   }
+  },
+  "PUMP__regime": {
+   "type": "choice",
+   "instructions": "Using only `state.PUMP`, classify the current market regime of PUMPUSDT.",
+   "criteria": {
+    "trending": "Price is moving persistently in one direction: `trend` is up, strong_up, down or strong_down, and `vol.label` is not extreme.",
+    "mean_reverting": "Price is going sideways around a level: `trend` is flat and recent moves (`ret`) keep reversing.",
+    "high_vol": "Moves are large compared with normal (`vol.label` is high or extreme) but the market is still orderly: `crisis` is empty and `px.spread` is not wide.",
+    "crisis": "The market is disorderly: `crisis` is not empty, or a crash-like move comes with a wide `px.spread` and thin `book`."
+   }
+  },
+  "PUMP__direction": {
+   "type": "choice",
+   "instructions": "Using only `state.PUMP`: within the next 60 minutes, which barrier will the PUMPUSDT mid price touch first? The upper barrier is 1.0 times the hourly volatility (`vol`) above the current `px.mid`; the lower barrier is the same distance below. Thesis for context, not proof: pump.fun buys back PUMP with half its revenue, worth about 22% of market cap per year, but revenue fell 41% in a month. Longs only once revenue stops falling.",
+   "criteria": {
+    "neutral": "Neither barrier is touched first with any clear edge: signals conflict or are weak.",
+    "long": "The upper barrier is touched first: `trend`, `flow` and `book` point up.",
+    "short": "The lower barrier is touched first: `trend`, `flow` and `book` point down."
+   }
+  },
+  "PUMP__toxic_flow": {
+   "type": "noul",
+   "instructions": "In `state.PUMP`, is the recent order flow toxic: aggressive trading that is strongly one-sided (`flow.label`, `flow.vpin`) and is moving the price, so a resting order on the other side would be run over?",
+   "criteria": {
+    "true": "Aggressive flow is strongly one-sided, price (`ret.5m_bps`) is moving with it, and liquidity on the other side is thin.",
+    "false": "Flow is balanced or is not moving the price; normal two-sided trading."
+   }
+  },
+  "PUMP__setup_quality": {
+   "type": "score",
+   "instructions": "Rate how well `state.PUMP` matches the entry conditions for this PUMPUSDT thesis: pump.fun buys back PUMP with half its revenue, worth about 22% of market cap per year, but revenue fell 41% in a month. Longs only once revenue stops falling.",
+   "criteria": [
+    "No setup: the entry conditions are absent, or the direction that would be traded is not listed in `ctx.allowed`.",
+    "Weak: some entry conditions are present but other signals contradict them.",
+    "Valid: these entry conditions are present: trend is flat or up, buy flow appears, and the spread is normal.",
+    "High quality: the entry conditions are present, `trend` and `flow` agree, `px.spread` is not wide, and `ctx.event_soon` is false."
+   ]
+  },
+  "PUMP__risk_state": {
+   "type": "choice",
+   "instructions": "Using only `state.PUMP`, how risky is it to add exposure to PUMPUSDT right now?",
+   "criteria": {
+    "safe": "Normal conditions: `acct.dd` is none or moderate, `px.spread` is tight or normal, `crisis` is empty and `ctx.event_soon` is false.",
+    "near_limit": "Caution: `acct.dd` is deep, or `ctx.event_soon` is true, or `vol.label` is extreme.",
+    "reduce": "Exposure should be cut: `acct.dd` is critical, or `crisis` is not empty, or the book is disorderly (`px.spread` wide and `book` thin)."
+   }
+  },
+  "SKY__regime": {
+   "type": "choice",
+   "instructions": "Using only `state.SKY`, classify the current market regime of SKYUSDT.",
+   "criteria": {
+    "trending": "Price is moving persistently in one direction: `trend` is up, strong_up, down or strong_down, and `vol.label` is not extreme.",
+    "mean_reverting": "Price is going sideways around a level: `trend` is flat and recent moves (`ret`) keep reversing.",
+    "high_vol": "Moves are large compared with normal (`vol.label` is high or extreme) but the market is still orderly: `crisis` is empty and `px.spread` is not wide.",
+    "crisis": "The market is disorderly: `crisis` is not empty, or a crash-like move comes with a wide `px.spread` and thin `book`."
+   }
+  },
+  "SKY__direction": {
+   "type": "choice",
+   "instructions": "Using only `state.SKY`: within the next 60 minutes, which barrier will the SKYUSDT mid price touch first? The upper barrier is 1.0 times the hourly volatility (`vol`) above the current `px.mid`; the lower barrier is the same distance below. Thesis for context, not proof: Sky's holder payout is funded by an emergency buyback larger than its revenue while USDS supply fell 52% in a month. The yield is not organic. Short only, small, because liquidity is thin and a new buyback can squeeze shorts.",
+   "criteria": {
+    "neutral": "Neither barrier is touched first with any clear edge: signals conflict or are weak.",
+    "long": "The upper barrier is touched first: `trend`, `flow` and `book` point up.",
+    "short": "The lower barrier is touched first: `trend`, `flow` and `book` point down."
+   }
+  },
+  "SKY__toxic_flow": {
+   "type": "noul",
+   "instructions": "In `state.SKY`, is the recent order flow toxic: aggressive trading that is strongly one-sided (`flow.label`, `flow.vpin`) and is moving the price, so a resting order on the other side would be run over?",
+   "criteria": {
+    "true": "Aggressive flow is strongly one-sided, price (`ret.5m_bps`) is moving with it, and liquidity on the other side is thin.",
+    "false": "Flow is balanced or is not moving the price; normal two-sided trading."
+   }
+  },
+  "SKY__setup_quality": {
+   "type": "score",
+   "instructions": "Rate how well `state.SKY` matches the entry conditions for this SKYUSDT thesis: Sky's holder payout is funded by an emergency buyback larger than its revenue while USDS supply fell 52% in a month. The yield is not organic. Short only, small, because liquidity is thin and a new buyback can squeeze shorts.",
+   "criteria": [
+    "No setup: the entry conditions are absent, or the direction that would be traded is not listed in `ctx.allowed`.",
+    "Weak: some entry conditions are present but other signals contradict them.",
+    "Valid: these entry conditions are present: trend is down, sell flow persists, and the spread is not wide.",
+    "High quality: the entry conditions are present, `trend` and `flow` agree, `px.spread` is not wide, and `ctx.event_soon` is false."
+   ]
+  },
+  "SKY__risk_state": {
+   "type": "choice",
+   "instructions": "Using only `state.SKY`, how risky is it to add exposure to SKYUSDT right now?",
+   "criteria": {
+    "safe": "Normal conditions: `acct.dd` is none or moderate, `px.spread` is tight or normal, `crisis` is empty and `ctx.event_soon` is false.",
+    "near_limit": "Caution: `acct.dd` is deep, or `ctx.event_soon` is true, or `vol.label` is extreme.",
+    "reduce": "Exposure should be cut: `acct.dd` is critical, or `crisis` is not empty, or the book is disorderly (`px.spread` wide and `book` thin)."
+   }
+  },
+  "ENA__regime": {
+   "type": "choice",
+   "instructions": "Using only `state.ENA`, classify the current market regime of ENAUSDT.",
+   "criteria": {
+    "trending": "Price is moving persistently in one direction: `trend` is up, strong_up, down or strong_down, and `vol.label` is not extreme.",
+    "mean_reverting": "Price is going sideways around a level: `trend` is flat and recent moves (`ret`) keep reversing.",
+    "high_vol": "Moves are large compared with normal (`vol.label` is high or extreme) but the market is still orderly: `crisis` is empty and `px.spread` is not wide.",
+    "crisis": "The market is disorderly: `crisis` is not empty, or a crash-like move comes with a wide `px.spread` and thin `book`."
+   }
+  },
+  "ENA__direction": {
+   "type": "choice",
+   "instructions": "Using only `state.ENA`: within the next 60 minutes, which barrier will the ENAUSDT mid price touch first? The upper barrier is 1.0 times the hourly volatility (`vol`) above the current `px.mid`; the lower barrier is the same distance below. Thesis for context, not proof: Ethena's approved fee switch stays off until USDe supply reaches its threshold; USDe is at 4.92B and growing. Scored for calibration only; no trades until USDe passes 6B.",
+   "criteria": {
+    "neutral": "Neither barrier is touched first with any clear edge: signals conflict or are weak.",
+    "long": "The upper barrier is touched first: `trend`, `flow` and `book` point up.",
+    "short": "The lower barrier is touched first: `trend`, `flow` and `book` point down."
+   }
+  },
+  "ENA__toxic_flow": {
+   "type": "noul",
+   "instructions": "In `state.ENA`, is the recent order flow toxic: aggressive trading that is strongly one-sided (`flow.label`, `flow.vpin`) and is moving the price, so a resting order on the other side would be run over?",
+   "criteria": {
+    "true": "Aggressive flow is strongly one-sided, price (`ret.5m_bps`) is moving with it, and liquidity on the other side is thin.",
+    "false": "Flow is balanced or is not moving the price; normal two-sided trading."
+   }
+  },
+  "ENA__setup_quality": {
+   "type": "score",
+   "instructions": "Rate how well `state.ENA` matches the entry conditions for this ENAUSDT thesis: Ethena's approved fee switch stays off until USDe supply reaches its threshold; USDe is at 4.92B and growing. Scored for calibration only; no trades until USDe passes 6B.",
+   "criteria": [
+    "No setup: the entry conditions are absent, or the direction that would be traded is not listed in `ctx.allowed`.",
+    "Weak: some entry conditions are present but other signals contradict them.",
+    "Valid: these entry conditions are present: trend turns up with buy flow after USDe passes its fee-switch threshold.",
+    "High quality: the entry conditions are present, `trend` and `flow` agree, `px.spread` is not wide, and `ctx.event_soon` is false."
+   ]
+  },
+  "ENA__risk_state": {
+   "type": "choice",
+   "instructions": "Using only `state.ENA`, how risky is it to add exposure to ENAUSDT right now?",
+   "criteria": {
+    "safe": "Normal conditions: `acct.dd` is none or moderate, `px.spread` is tight or normal, `crisis` is empty and `ctx.event_soon` is false.",
+    "near_limit": "Caution: `acct.dd` is deep, or `ctx.event_soon` is true, or `vol.label` is extreme.",
+    "reduce": "Exposure should be cut: `acct.dd` is critical, or `crisis` is not empty, or the book is disorderly (`px.spread` wide and `book` thin)."
+   }
+  }
+ }
+}
