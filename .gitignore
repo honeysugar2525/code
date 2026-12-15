@@ -1,0 +1,5 @@
+# Python and numba caches created when the simulator runs
+__pycache__/
+*.pyc
+*.nbi
+*.nbc
