@@ -1,5 +1,8 @@
 # NanpinTrio
 
+> 金専用・ポジション1つの新しいEA **GoldOshiModori** は [GoldOshiModori.md](GoldOshiModori.md) を見てください。
+
+
 MAクロス(ゴールデンクロス / デッドクロス)でトレンド方向にだけ入る、金(ゴールド)向けの MT5 用 EA です。
 損切りを置き、利確は遠く、含み益が乗ったら損切りを建値へ引き上げます。
 
