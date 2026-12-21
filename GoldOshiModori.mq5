@@ -44,7 +44,7 @@ input int           EntryWindowMin = 5;         // 入る時刻から何分以�
 input group "◎ ロット"
 input ENUM_LOT_MODE LotMode        = LOT_PER_MONEY; // ロットの決め方
 input double        FixedLot       = 0.01;      // 固定ロットの時のロット
-input double        MoneyPer001    = 30000;     // 資金(口座の通貨)いくらごとに0.01ロット
+input double        MoneyPer001    = 20000;     // 資金(口座の通貨)いくらごとに0.01ロット(v1.10から2万。v1.00は3万)
 input double        RiskPct        = 10.0;      // 損切りになった時に失う資金の割合(%)
 input bool          MinLotIfSmall  = true;      // 損切り%で計算したロットが最小未満の時、最小ロットで入る(false=見送り)
 input double        MaxLot         = 1.0;       // ロットの上限
