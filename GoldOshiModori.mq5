@@ -5,9 +5,9 @@
 //|   下落トレンド: その日に上げたら夕方に売り、夜に買い戻す(戻り売り)        |
 //+------------------------------------------------------------------+
 #property copyright "GoldOshiModori"
-#property version   "1.00"
-#property description "金専用・ポジション1つ。日足が150日線より上なら、23:52に当日がATRの0.5倍以上下げていれば買い、翌04:01に決済。"
-#property description "150日線より下なら、19:00に当日がATRの0.25倍以上上げていれば売り、23:00に買い戻し。損切りはATRの0.5倍。"
+#property version   "1.10"
+#property description "金専用・ポジション1つ。日足が150日線より上なら、23:52に当日がATRの0.5倍以上下げていて、直前60分も下げていれば買い、翌04:01に決済。"
+#property description "150日線より下(50日線も150日線の下、150日線からATRの1倍以上下)なら、19:00に当日がATRの0.25倍以上上げていれば売り、23:00に買い戻し。損切りはATRの0.5倍。"
 #property description "時刻はサーバー時間(XSはNY時間+7)。既定値は2016〜2026年の金の実データで検証した設定です。"
 
 #include <Trade/Trade.mqh>
@@ -28,9 +28,14 @@ input int           ATRPeriod      = 14;        // ATR(日足)の日数
 input double        LongDipATR     = 0.5;       // 買い: 前日終値からATRの何倍以上下げていたら買うか
 input string        LongEntryTime  = "23:52";   // 買いを入れる時刻(月〜木)
 input string        LongExitTime   = "04:01";   // 買いを決済する時刻(翌日)
+input int           LongFallMinutes= 60;        // 買い: 入る前の何分間も下げている時だけ買う(0=見ない)
+input double        LongFallMaxATR = 0.0;       // 買い: その間の動きがATRの何倍以下なら買うか(0=少しでも上げていたら見送り)
 input double        ShortRallyATR  = 0.25;      // 売り: 前日終値からATRの何倍以上上げていたら売るか
 input string        ShortEntryTime = "19:00";   // 売りを入れる時刻(月〜金)
 input string        ShortExitTime  = "23:00";   // 売りを買い戻す時刻(同じ日)
+input bool          ShortNeedFastMA= true;      // 売り: 短い移動平均が150日線より下の時だけ売る
+input int           FastMAPeriod   = 50;        // 売りの確認に使う短い移動平均(日数)
+input double        ShortBelowATR  = 1.0;       // 売り: 前日終値が150日線よりATRの何倍以上下の時だけ売る(0=見ない)
 input double        StopATR        = 0.5;       // 損切り幅(ATRの何倍)
 input double        TakeATR        = 0.0;       // 利確幅(ATRの何倍。0=なし、時刻で決済)
 input int           EntryWindowMin = 5;         // 入る時刻から何分以内なら入るか(再起動などで遅れた時)
@@ -251,9 +256,9 @@ bool MarketLive(datetime now)
 //| 日足から 前日終値・ATR・移動平均 を出す(検証と同じ計算)               |
 //| ATR = 前日までの14日の真の値幅の単純平均。移動平均 = 前日までの終値の単純平均 |
 //+------------------------------------------------------------------+
-bool DailyStats(datetime now,double &pc,double &atr,double &ma,string &why)
+bool DailyStats(datetime now,double &pc,double &atr,double &ma,double &maf,string &why)
   {
-   int need=MathMax(TrendMAPeriod,ATRPeriod+1)+2;
+   int need=MathMax(MathMax(TrendMAPeriod,FastMAPeriod),ATRPeriod+1)+2;
    MqlRates r[];
    ArraySetAsSeries(r,true);
    int got=CopyRates(_Symbol,PERIOD_D1,0,need,r);
@@ -272,6 +277,10 @@ bool DailyStats(datetime now,double &pc,double &atr,double &ma,string &why)
    for(int i=1;i<=TrendMAPeriod;i++)
       s+=r[i].close;
    ma=s/TrendMAPeriod;
+   s=0.0;
+   for(int i=1;i<=FastMAPeriod;i++)
+      s+=r[i].close;
+   maf=s/FastMAPeriod;
    double a=0.0;
    for(int i=1;i<=ATRPeriod;i++)
      {
@@ -279,12 +288,27 @@ bool DailyStats(datetime now,double &pc,double &atr,double &ma,string &why)
       a+=MathMax(r[i].high,prevc)-MathMin(r[i].low,prevc);
      }
    atr=a/ATRPeriod;
-   if(pc<=0.0 || atr<=0.0 || ma<=0.0)
+   if(pc<=0.0 || atr<=0.0 || ma<=0.0 || maf<=0.0)
      {
       why="日足の値が読めません";
       return false;
      }
    return true;
+  }
+
+//+------------------------------------------------------------------+
+//| minutes 分前の値。検証と同じく、その分(秒は切り捨て)以降で最初の1分足の始値 |
+//+------------------------------------------------------------------+
+bool PriceMinutesAgo(datetime now,int minutes,double &p)
+  {
+   datetime t0=(datetime)(((long)now/60)*60-(long)minutes*60);
+   MqlRates r[];
+   ArraySetAsSeries(r,false);
+   int got=CopyRates(_Symbol,PERIOD_M1,t0,now,r);
+   if(got<=0 || r[0].time-t0>600)
+      return false;
+   p=r[0].open;
+   return (p>0.0);
   }
 
 //+------------------------------------------------------------------+
@@ -518,9 +542,9 @@ void CheckLeg(bool isLong,datetime now,MqlDateTime &t)
       g_note=leg+": この銘柄は今は取引できません";
       return;
      }
-   double pc=0.0, atr=0.0, ma=0.0;
+   double pc=0.0, atr=0.0, ma=0.0, maf=0.0;
    string why="";
-   if(!DailyStats(now,pc,atr,ma,why))
+   if(!DailyStats(now,pc,atr,ma,maf,why))
      {
       g_note=why;
       return;
@@ -543,6 +567,23 @@ void CheckLeg(bool isLong,datetime now,MqlDateTime &t)
          g_note="買い: 今日の下げが足りないので見送り(今日 "+mvs+"、条件 "+StringFormat("%.2f",-LongDipATR)+"ATR以下)";
          return;
         }
+      if(LongFallMinutes>0)
+        {
+         double p0=0.0;
+         if(!PriceMinutesAgo(now,LongFallMinutes,p0))
+           {
+            g_note="買い: "+IntegerToString(LongFallMinutes)+"分前の値が読めないので待っています";
+            return;                                   // 入る時間内なら読めるまで待つ
+           }
+         double fm=(bid-p0)/atr;
+         if(fm>LongFallMaxATR)
+           {
+            MarkDone(isLong,now);
+            g_note="買い: 直前"+IntegerToString(LongFallMinutes)+"分で戻しているので見送り(直前 "+StringFormat("%+.2f",fm)+"ATR、条件 "+
+                   StringFormat("%+.2f",LongFallMaxATR)+"ATR以下。今日 "+mvs+")";
+            return;
+           }
+        }
      }
    else
      {
@@ -550,6 +591,19 @@ void CheckLeg(bool isLong,datetime now,MqlDateTime &t)
         {
          MarkDone(isLong,now);
          g_note="売り: "+IntegerToString(TrendMAPeriod)+"日線の上なので見送り(今日 "+mvs+")";
+         return;
+        }
+      if(ShortNeedFastMA && maf>=ma)
+        {
+         MarkDone(isLong,now);
+         g_note="売り: "+IntegerToString(FastMAPeriod)+"日線が"+IntegerToString(TrendMAPeriod)+"日線より上なので見送り(今日 "+mvs+")";
+         return;
+        }
+      if(ShortBelowATR>0.0 && pc>ma-ShortBelowATR*atr)
+        {
+         MarkDone(isLong,now);
+         g_note="売り: "+IntegerToString(TrendMAPeriod)+"日線に近いので見送り(前日終値が "+StringFormat("%.2f",(ma-pc)/atr)+"ATR下、条件 "+
+                StringFormat("%.2f",ShortBelowATR)+"ATR以上下。今日 "+mvs+")";
          return;
         }
       if(mv<ShortRallyATR)
@@ -578,9 +632,9 @@ void ManagePosition(datetime now)
    if(sl==0.0 && (g_lastSLTry==0 || now-g_lastSLTry>=10))
      {
       g_lastSLTry=now;
-      double pc=0.0, atr=0.0, ma=0.0;
+      double pc=0.0, atr=0.0, ma=0.0, maf=0.0;
       string why="";
-      if(DailyStats(now,pc,atr,ma,why))
+      if(DailyStats(now,pc,atr,ma,maf,why))
         {
          double tick=SymbolInfoDouble(_Symbol,SYMBOL_TRADE_TICK_SIZE);
          if(tick<=0.0)
@@ -653,22 +707,29 @@ void DrawPanel(datetime now)
   {
    string cur=AccountInfoString(ACCOUNT_CURRENCY);
    int digits=(int)SymbolInfoInteger(_Symbol,SYMBOL_DIGITS);
-   string s="GoldOshiModori v1.00  "+_Symbol+"  "+cur+"  サーバー "+TimeToString(now,TIME_MINUTES)+"\n";
-   double pc=0.0, atr=0.0, ma=0.0;
+   string s="GoldOshiModori v1.10  "+_Symbol+"  "+cur+"  サーバー "+TimeToString(now,TIME_MINUTES)+"\n";
+   double pc=0.0, atr=0.0, ma=0.0, maf=0.0;
    string why="";
-   bool okStats=DailyStats(now,pc,atr,ma,why);
+   bool okStats=DailyStats(now,pc,atr,ma,maf,why);
    if(okStats)
      {
       double bid=SymbolInfoDouble(_Symbol,SYMBOL_BID);
       bool up=(pc>=ma);
-      s+="相場の向き: "+(up ? "上昇" : "下落")+"(前日終値 "+Num(pc,digits)+(up ? " ≧ " : " < ")+IntegerToString(TrendMAPeriod)+"日線 "+Num(ma,digits)+")\n";
+      s+="相場の向き: "+(up ? "上昇" : "下落")+"(前日終値 "+Num(pc,digits)+(up ? " ≧ " : " < ")+IntegerToString(TrendMAPeriod)+"日線 "+Num(ma,digits)+
+         "、"+IntegerToString(FastMAPeriod)+"日線 "+Num(maf,digits)+")\n";
       s+="ATR(日足"+IntegerToString(ATRPeriod)+"日): "+Num(atr,2)+"ドル   今日の動き: "+StringFormat("%+.2f",(bid-pc)/atr)+"ATR("+StringFormat("%+.2f",bid-pc)+"ドル)\n";
+      string fall=(LongFallMinutes>0 ? "、直前"+IntegerToString(LongFallMinutes)+"分も下げていれば" : "");
+      bool shortOk=(!ShortNeedFastMA || maf<ma) && (ShortBelowATR<=0.0 || pc<=ma-ShortBelowATR*atr);
       if(up)
-         s+=(UseLong ? "次の合図: 買い "+LongEntryTime+"(月〜木。今日が "+StringFormat("%.2f",-LongDipATR)+"ATR以下なら)→ 翌"+LongExitTime+"に決済"
+         s+=(UseLong ? "次の合図: 買い "+LongEntryTime+"(月〜木。今日が "+StringFormat("%.2f",-LongDipATR)+"ATR以下で"+fall+")→ 翌"+LongExitTime+"に決済"
                      : "押し目買いはオフです")+"\n";
+      else if(!UseShort)
+         s+="戻り売りはオフです\n";
+      else if(!shortOk)
+         s+="次の合図: なし(売りは"+(ShortNeedFastMA ? IntegerToString(FastMAPeriod)+"日線も"+IntegerToString(TrendMAPeriod)+"日線より下で、" : "")+
+            (ShortBelowATR>0.0 ? IntegerToString(TrendMAPeriod)+"日線から"+StringFormat("%.2f",ShortBelowATR)+"ATR以上下の時だけ。今は "+StringFormat("%.2f",(ma-pc)/atr)+"ATR下" : "")+")\n";
       else
-         s+=(UseShort ? "次の合図: 売り "+ShortEntryTime+"(月〜金。今日が +"+StringFormat("%.2f",ShortRallyATR)+"ATR以上なら)→ "+ShortExitTime+"に買い戻し"
-                      : "戻り売りはオフです")+"\n";
+         s+="次の合図: 売り "+ShortEntryTime+"(月〜金。今日が +"+StringFormat("%.2f",ShortRallyATR)+"ATR以上なら)→ "+ShortExitTime+"に買い戻し\n";
       // 次のロットと、損切りになった時の損失
       ENUM_ORDER_TYPE ot=up ? ORDER_TYPE_BUY : ORDER_TYPE_SELL;
       double ask=SymbolInfoDouble(_Symbol,SYMBOL_ASK);
@@ -754,7 +815,8 @@ int OnInit()
       Alert("GoldOshiModori: 時刻は 23:52 のように「時:分」で入れてください");
       return INIT_PARAMETERS_INCORRECT;
      }
-   if(TrendMAPeriod<2 || ATRPeriod<1 || StopATR<=0.0 || LongDipATR<0.0 || ShortRallyATR<0.0 || TakeATR<0.0 ||
+   if(TrendMAPeriod<2 || FastMAPeriod<2 || ATRPeriod<1 || StopATR<=0.0 || LongDipATR<0.0 || ShortRallyATR<0.0 || TakeATR<0.0 ||
+      LongFallMinutes<0 || LongFallMinutes>600 || ShortBelowATR<0.0 ||
       EntryWindowMin<1 || EntryWindowMin>60 || FixedLot<=0.0 || MoneyPer001<=0.0 || RiskPct<=0.0 || MaxSpreadUSD<=0.0)
      {
       Alert("GoldOshiModori: パラメータが不正です。値を見直してください");

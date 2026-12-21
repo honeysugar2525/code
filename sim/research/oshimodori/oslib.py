@@ -54,26 +54,35 @@ def run(o, h, l, ent, dirn, sl, tp, xmax, cost):
     return res, xi, why
 
 
-def signals(M, D, side, trend, ent, ex, ex_next, X, days, slk):
-    """その日の ent 時点で、前日終値からの動きが ATRの X倍以上(売り)/ -X倍以下(買い)なら入る候補"""
-    d = D.index.values; o = M[:, 1]; atr = D.atr.values
+def signals(M, D, side, trend, ent, ex, ex_next, X, days, slk, fall=0, fall_thr=0.0):
+    """その日の ent 時点で、前日終値からの動きが ATRの X倍以上(売り)/ -X倍以下(買い)なら入る候補。
+    fall>0 なら、入る前 fall 分の動きが ATRの fall_thr倍以下(買い)/ -fall_thr倍以上(売り)の時だけ入る"""
+    d = D.index.values; o = M[:, 1]; atr = D.atr.values; k = M[:, 0]
     ie = idx_at(M, d * 86400 + hm(ent)); pe = np.where(ie >= 0, o[np.maximum(ie, 0)], np.nan)
     mv = (pe - D.pc.values) / atr
     xi = idx_at(M, d * 86400 + (86400 if ex_next else 0) + hm(ex))
     c = (mv <= -X) if side > 0 else (mv >= X)
+    if fall > 0:
+        ib = np.minimum(np.searchsorted(k, k[np.maximum(ie, 0)] - fall * 60), len(k) - 1)
+        b = (pe - o[ib]) / atr
+        c = c & ((b <= fall_thr) if side > 0 else (b >= -fall_thr))
     sel = days & trend & c & (ie >= 0) & (xi > ie) & ~np.isnan(atr)
     return pd.DataFrame(dict(day=d[sel], e=ie[sel], x=xi[sel], side=float(side), sl=atr[sel] * slk,
                              atrp=D.atrp.values[sel], mv=mv[sel]))
 
 
 def build(M, D, Xl=0.5, Xs=0.25, slk=0.5, tn=150, ent_l='23:52', ex_l='04:01', ent_s='19:00', ex_s='23:00',
-          use_l=True, use_s=True, cost=COST):
-    """GoldOshiModori の2つの形をまとめて、ポジション1つで回す"""
+          use_l=True, use_s=True, cost=COST, fall_l=0, fall_thr=0.0, trend_s=0.0):
+    """GoldOshiModori の2つの形をまとめて、ポジション1つで回す。
+    改善案(v1.10): fall_l>0 なら買いは「入る前 fall_l 分も下げている(ATRの fall_thr倍以下)」時だけ。
+    trend_s>0 なら売りは「50日線が150日線より下で、前日終値が150日線より ATRの trend_s倍以上下」の時だけ。"""
     d = D.index.values; nxt = np.r_[d[1:], -1]
     up = (D.pc >= D[f'ma{tn}']).values; dn = (D.pc < D[f'ma{tn}']).values
+    if trend_s > 0:
+        dn = dn & (D.ma50 < D[f'ma{tn}']).values & (D.pc <= D[f'ma{tn}'] - trend_s * D.atr).values
     P = []
     if use_l:   # 押し目買い: 月〜木の夜、翌日が営業日
-        P.append(signals(M, D, 1, up, ent_l, ex_l, True, Xl, (D.wd <= 3).values & (nxt == d + 1), slk).assign(leg='買い'))
+        P.append(signals(M, D, 1, up, ent_l, ex_l, True, Xl, (D.wd <= 3).values & (nxt == d + 1), slk, fall_l, fall_thr).assign(leg='買い'))
     if use_s:   # 戻り売り: 月〜金、23:00に値がある日(早仕舞いの日は除く)
         P.append(signals(M, D, -1, dn, ent_s, ex_s, False, Xs, (D.wd <= 4).values, slk).assign(leg='売り'))
     T = pd.concat(P).sort_values('e').reset_index(drop=True); n = len(T)
