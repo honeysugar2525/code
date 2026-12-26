@@ -109,10 +109,10 @@ function pen(x, y, kind) {
     if (Math.hypot(x - FAN.x, y - FAN.y) < FAN.r) {
       board.fan();
       fanAt = board.time;
-      if (inFirstLoop()) stat.fans++;
+      stat.fans++;
       return;
     }
-    if (inFirstLoop()) stat.strokes++;
+    stat.strokes++;
     finger = { x, y };
     trail = [[x, y]];
     board.down(x, y);
@@ -122,7 +122,6 @@ function pen(x, y, kind) {
     board.move(x, y);
   }
 }
-const inFirstLoop = () => ROUND - left < LOOP;
 
 function demoStep() {
   const t = (ROUND - left) % LOOP, i = strokes.findIndex((s) => t >= s.t0 && t < s.t1);
@@ -145,7 +144,7 @@ function step() {
   if (mode === 'demo') return start('demo');
   over = true;
   left = 0;
-  say.textContent = `${board.cleared}個消えました。最初の10秒は、なぞり${stat.strokes}本とファン${stat.fans}回(お手本は8本と4回)。もう一度は「自分でためす」で。`;
+  say.textContent = `${board.cleared}個消えました。なぞり${stat.strokes}本、ファン${stat.fans}回でした(お手本を5回再生すると40本と20回)。もう一度は「自分でためす」で。`;
 }
 
 function disc(x, y, r, c) { g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
