@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>なぞり練習盤</title>
+<meta name="claude:search" content="丸いキャラクターを指でなぞって3つ以上つなげて消す、パズルの練習盤。10秒のお手本の動きを見て覚え、iPhoneのスイッチコントロールに記録した動きを60秒間ためして、消した数を測る。黄色い背景に紫の盤面。設定手順つき。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffd02e,#24112f);--ink:light-dark(#2c1238,#fff1c2);--panel:light-dark(#fff,#371c47);--accent:light-dark(#d4213d,#ff6f7f);--on:light-dark(#fff,#24112f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.65 "M PLUS Rounded 1c","Hiragino Maru Gothic ProN",sans-serif;overflow-x:clip}
+main{max-width:520px;margin:auto}
+section,header{padding:20px 16px}
+h1,h2{font-weight:800;line-height:1.2;margin:0 0 8px}h1{font-size:32px}h2{font-size:24px}
+p{margin:0 0 12px}b{font-weight:800}
+canvas{display:block;width:100%;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.bar{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:12px 16px}
+button{font:inherit;font-weight:800;min-height:52px;border:0;border-radius:26px;background:var(--panel);color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:var(--accent);color:var(--on)}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+#say{padding:0 16px;min-height:3.4em}
+.white{background:var(--panel)}
+ol{margin:0;padding-left:1.5em}li{margin-bottom:12px}li::marker{font-weight:800;color:var(--accent)}
+.row{display:grid;grid-template-columns:7em 1fr;gap:10px;align-items:center;margin-bottom:8px}
+.row i{display:block;height:34px;border-radius:0 17px 17px 0;background:var(--accent);min-width:4px}
+.row span{display:flex;align-items:center;gap:8px;font-weight:800;white-space:nowrap}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>なぞり練習盤</h1>
+<p>「渦を2つ、ファンを1回」を4回くり返す、10秒の動きを覚えて記録します。</p>
+</header>
+
+<canvas id="cv" aria-label="なぞって遊ぶ練習用の盤面"></canvas>
+<div class="bar">
+<button id="demo" aria-pressed="true">お手本を見る</button>
+<button id="try" aria-pressed="false">自分でためす</button>
+</div>
+<p id="say" role="status"></p>
+
+<section class="white">
+<h2>iPhoneに動きを記録する</h2>
+<ol>
+<li>ゲームのプレイ画面を開き、<b>ファンの位置に小さく切ったテープ</b>を貼ります。記録中は画面が真っ白で、位置が分からなくなるためです。</li>
+<li>設定 → アクセシビリティ → <b>スイッチコントロール</b> → スイッチ → 新しいスイッチを追加 → 画面 → フルスクリーン。</li>
+<li>1つ前に戻って <b>レシピ</b> → 新規レシピを作成。名前を付け、「スイッチに割り当てる」→ フルスクリーン → <b>カスタムジェスチャ</b>。</li>
+<li>真っ白な画面で、10秒の動きを1回描いて保存します。</li>
+<li>レシピの画面に戻り、<b>レシピを起動</b> で、いま作ったものを選びます。</li>
+<li>設定 → アクセシビリティ → いちばん下の <b>ショートカット</b> で、スイッチコントロールにチェックを付けます。</li>
+</ol>
+<p>項目名は、iOSのバージョンによって少し違うことがあります。</p>
+</section>
+
+<section>
+<h2>動かす</h2>
+<ol>
+<li>まずこのページで試します。「自分でためす」を押し、盤面の高さがゲームと同じになるまでページを動かします。</li>
+<li>サイドボタン(ホームボタンのある機種はホームボタン)を<b>3回押す</b>と、スイッチコントロールが始まります。</li>
+<li>画面を<b>5回タップ</b>します。1回のタップで10秒の動きが1回、5回で約50秒ぶん予約されます。</li>
+<li>動きが全部終わったら、もう一度3回押して切ります。</li>
+<li>うまくいったら本番です。プレイを自分で始めて、同じように5回タップします。</li>
+</ol>
+</section>
+
+<section class="white">
+<h2>先に知っておくこと</h2>
+<p>60秒で消える数の目安(模擬盤面での平均)</p>
+<div class="row">固定の動き<span><i style="width:6.4%"></i>約20個</span></div>
+<div class="row">見て判断<span><i style="width:75%"></i>約235個</span></div>
+<p>iPhoneは、アプリがほかのアプリの画面を操作することを禁じています。盤面を見ずに同じ動きをくり返すだけなので、<b>1プレイで増えるコインはわずか</b>です。</p>
+<p><b>タップは5回まで。</b>予約した動きは途中で止めにくく、多すぎるとプレイ後の画面を勝手に押すことがあります。</p>
+<p><b>課金を止めておく。</b>設定 → スクリーンタイム → コンテンツとプライバシーの制限 → iTunesおよびApp Storeでの購入 → App内課金を「許可しない」に。すでに持っているルビーは、これでは守れません。</p>
+<p><b>停止のリスク。</b>自動操作はゲームの規約違反とみなされ、アカウントを停止されるおそれがあります。</p>
+</section>
+</main>
+
+<script src="engine.js"></script>
+<script>
+{
+const { Board, best, SPOTS, FAN, LOOP } = Tsum;
+const H = 118, ROUND = 60, cv = document.getElementById('cv'), g = cv.getContext('2d');
+const say = document.getElementById('say'), bDemo = document.getElementById('demo'), bTry = document.getElementById('try');
+const LOOKS = [['#ffcf3f', '#e09a10'], ['#ff6b81', '#c9324d'], ['#5cc8f2', '#1f86bd'], ['#f7f2ff', '#a99bc4'], ['#8bd65c', '#4c9a2c']];
+const strokes = best();
+let mode, board, left, first, stat, over, trail = [], active = -1, finger = null, fanAt = -9, seed = 1;
+
+function start(m) {
+  mode = m;
+  board = new Board({ seed: ++seed * 31 });
+  left = ROUND; first = null; over = false; trail = []; active = -1; finger = null; fanAt = -9;
+  stat = { strokes: 0, fans: 0 };
+  bDemo.setAttribute('aria-pressed', m === 'demo');
+  bTry.setAttribute('aria-pressed', m === 'try');
+  say.textContent = m === 'demo' ? '下の段は左から右、まん中の段は右から左、上の段は左とまん中。渦は1つ約1秒、画面の幅の4割の大きさです。'
+    : '最初に触れたところから60秒はかります。';
+}
+
+function pen(x, y, kind) {
+  if (kind === 'up') {
+    if (finger) board.up();
+    finger = null;
+    return;
+  }
+  if (kind === 'down') {
+    if (Math.hypot(x - FAN.x, y - FAN.y) < FAN.r) {
+      board.fan();
+      fanAt = board.time;
+      if (inFirstLoop()) stat.fans++;
+      return;
+    }
+    if (inFirstLoop()) stat.strokes++;
+    finger = { x, y };
+    trail = [[x, y]];
+    board.down(x, y);
+  } else if (finger) {
+    finger = { x, y };
+    trail.push([x, y]);
+    board.move(x, y);
+  }
+}
+const inFirstLoop = () => ROUND - left < LOOP;
+
+function demoStep() {
+  const t = (ROUND - left) % LOOP, i = strokes.findIndex((s) => t >= s.t0 && t < s.t1);
+  if (i !== active && finger) pen(0, 0, 'up');
+  if (i >= 0) {
+    const s = strokes[i];
+    if (s.fan) { if (i !== active) pen(FAN.x, FAN.y, 'down'); }
+    else { const p = s.at((t - s.t0) / (s.t1 - s.t0)); pen(p.x, p.y, i !== active ? 'down' : 'move'); }
+  }
+  active = i;
+}
+
+function step() {
+  if (over) return;
+  if (mode === 'demo') demoStep();
+  board.tick();
+  if (mode === 'demo' || first !== null) left -= 1 / 60;
+  if (left > 0) return;
+  if (finger) pen(0, 0, 'up');
+  if (mode === 'demo') return start('demo');
+  over = true;
+  left = 0;
+  say.textContent = `${board.cleared}個消えました。最初の10秒は、なぞり${stat.strokes}本とファン${stat.fans}回(お手本は8本と4回)。もう一度は「自分でためす」で。`;
+}
+
+function disc(x, y, r, c) { g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
+
+function draw() {
+  const w = cv.clientWidth, k = w / 100, d = Math.min(3, devicePixelRatio || 1);
+  if (cv.width !== Math.round(w * d)) { cv.width = Math.round(w * d); cv.height = Math.round(w * d * H / 100); }
+  g.setTransform(k * d, 0, 0, k * d, 0, 0);
+  g.fillStyle = '#4a1f63'; g.fillRect(0, 0, 100, H);
+  g.fillStyle = '#5f2c7d'; g.beginPath(); g.moveTo(0, 0); g.lineTo(100, 0); g.lineTo(100, 87); g.quadraticCurveTo(92, 96, 50, 96); g.quadraticCurveTo(8, 96, 0, 87); g.fill();
+  for (const b of board.balls) {
+    const [c, s] = LOOKS[b.kind], on = b.popping || board.chain.includes(b);
+    g.save(); g.translate(b.x, b.y); g.rotate(b.a);
+    if (on) disc(0, 0, b.r * 1.12, '#fff');
+    disc(-b.r * .6, -b.r * .72, b.r * .32, s); disc(b.r * .6, -b.r * .72, b.r * .32, s);
+    disc(0, 0, b.r, s); disc(0, -b.r * .06, b.r * .92, c);
+    disc(-b.r * .32, -b.r * .05, b.r * .11, '#2c1238'); disc(b.r * .32, -b.r * .05, b.r * .11, '#2c1238');
+    g.fillStyle = s; g.beginPath(); g.ellipse(0, b.r * .28, b.r * .24, b.r * .15, 0, 0, 7); g.fill();
+    g.restore();
+  }
+  g.lineCap = g.lineJoin = 'round';
+  SPOTS.forEach(([x, y], i) => {
+    disc(x, y, 4, 'rgba(44,18,56,.78)');
+    g.fillStyle = '#fff'; g.font = '800 5.4px "M PLUS Rounded 1c",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(i + 1, x, y + .3);
+  });
+  if (finger) {
+    g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); trail.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke();
+    disc(finger.x, finger.y, 3.4, '#ff3b57');
+  }
+  disc(FAN.x, FAN.y, FAN.r, board.time - fanAt < .25 ? '#ff3b57' : '#ffd02e');
+  g.fillStyle = '#2c1238'; g.font = '800 4.6px "M PLUS Rounded 1c",sans-serif'; g.fillText('ファン', FAN.x, FAN.y + .3);
+  g.fillStyle = '#fff'; g.textAlign = 'left'; g.font = '800 9px "M PLUS Rounded 1c",sans-serif';
+  g.fillText(board.cleared + '個', 5, 106.5);
+  g.fillText('残り' + Math.ceil(left) + '秒', 35, 106.5);
+}
+
+function at(e) { const r = cv.getBoundingClientRect(), k = 100 / r.width; return [(e.clientX - r.left) * k, (e.clientY - r.top) * k]; }
+let id = null;
+cv.addEventListener('pointerdown', (e) => {
+  if (mode !== 'try' || over || id !== null) return;
+  id = e.pointerId; cv.setPointerCapture?.(id);
+  if (first === null) first = 1;
+  pen(...at(e), 'down');
+});
+cv.addEventListener('pointermove', (e) => { if (e.pointerId === id && !over) pen(...at(e), 'move'); });
+for (const n of ['pointerup', 'pointercancel']) cv.addEventListener(n, (e) => { if (e.pointerId === id) { id = null; if (!over) pen(0, 0, 'up'); } });
+bDemo.onclick = () => start('demo');
+bTry.onclick = () => start('try');
+
+start('demo');
+let last = performance.now(), debt = 0;
+requestAnimationFrame(function loop(now) {
+  debt = Math.min(.1, debt + (now - last) / 1000); last = now;
+  while (debt >= 1 / 60) { step(); debt -= 1 / 60; }
+  draw();
+  requestAnimationFrame(loop);
+});
+}
+</script>
+</body>
+</html>
